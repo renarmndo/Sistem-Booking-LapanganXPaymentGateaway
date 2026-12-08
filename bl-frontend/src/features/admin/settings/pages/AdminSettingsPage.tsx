@@ -3,7 +3,7 @@ import { PATHS } from '@/app/router/paths'
 import { PageHeader } from '@/components/layout'
 import { PageLoader } from '@/components/shared'
 import { Button, Card, CardBody, CardHeader, FormField, Input } from '@/components/ui'
-import { useAdminSettings, useUpdateAdminSettings } from '../../hooks/useAdminOps'
+import { useAdminSettingLogs, useAdminSettings, useUpdateAdminSettings } from '../../hooks/useAdminOps'
 
 const SETTING_DEFAULTS: Record<string, { label: string; value: string; description: string }> = {
   'booking.payment_ttl_minutes': {
@@ -31,25 +31,22 @@ const SETTING_DEFAULTS: Record<string, { label: string; value: string; descripti
     value: '3',
     description: 'Batas maksimal booking pending per pengguna',
   },
-  'booking.cancel_full_hours': {
-    label: 'Batas Jam Refund 100%',
-    value: '24',
-    description: 'Minimal sisa jam sebelum main untuk refund penuh',
-  },
-  'booking.cancel_partial_hours': {
-    label: 'Batas Jam Refund Parsial',
-    value: '6',
-    description: 'Minimal sisa jam sebelum main untuk refund sebagian',
-  },
-  'booking.cancel_partial_percent': {
-    label: 'Persentase Refund Parsial (%)',
-    value: '50',
-    description: 'Persentase pengembalian dana untuk pembatalan parsial',
-  },
+}
+
+const ACTIVE_SETTING_KEYS = Object.keys(SETTING_DEFAULTS)
+
+function formatTimestamp(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
 }
 
 export function AdminSettingsPage() {
   const settingsQuery = useAdminSettings()
+  const logsQuery = useAdminSettingLogs(20)
   const updateSettings = useUpdateAdminSettings()
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
 
@@ -58,11 +55,12 @@ export function AdminSettingsPage() {
   }
 
   const serverValues: Record<string, string> = {}
-  Object.entries(SETTING_DEFAULTS).forEach(([k, meta]) => {
+  ACTIVE_SETTING_KEYS.forEach((k) => {
     const found = (settingsQuery.data ?? []).find((s) => s.setting_key === k)
-    serverValues[k] = found?.setting_value ?? meta.value
+    serverValues[k] = found?.setting_value ?? SETTING_DEFAULTS[k].value
   })
   const values = draft ?? serverValues
+  const logs = logsQuery.data ?? []
 
   const patch = (key: string, val: string) => {
     setDraft({ ...values, [key]: val })
@@ -70,19 +68,21 @@ export function AdminSettingsPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    const payload = Object.entries(SETTING_DEFAULTS).map(([key, meta]) => ({
+    const payload = ACTIVE_SETTING_KEYS.map((key) => ({
       key,
-      value: values[key] ?? meta.value,
-      description: meta.description,
+      value: values[key] ?? SETTING_DEFAULTS[key].value,
+      description: SETTING_DEFAULTS[key].description,
     }))
-    updateSettings.mutate(payload)
+    updateSettings.mutate(payload, {
+      onSuccess: () => setDraft(null),
+    })
   }
 
   return (
     <div className="w-full space-y-6">
       <PageHeader
         title="Pengaturan Operasional Noel Futsal"
-        subtitle="Atur batas waktu pembayaran, kuota pemesanan, dan kebijakan pembatalan."
+        subtitle="Atur batas waktu pembayaran, kuota pemesanan, dan pantau riwayat perubahannya."
         breadcrumbs={[
           { label: 'Dashboard', to: PATHS.ADMIN_DASHBOARD },
           { label: 'Pengaturan' },
@@ -97,13 +97,7 @@ export function AdminSettingsPage() {
             </h2>
           </CardHeader>
           <CardBody className="grid gap-4 sm:grid-cols-2">
-            {[
-              'booking.payment_ttl_minutes',
-              'booking.max_days_ahead',
-              'booking.slot_minutes',
-              'booking.max_hours',
-              'booking.max_pending_per_user',
-            ].map((key) => (
+            {ACTIVE_SETTING_KEYS.map((key) => (
               <FormField key={key} label={SETTING_DEFAULTS[key].label} htmlFor={key}>
                 <Input
                   id={key}
@@ -150,6 +144,52 @@ export function AdminSettingsPage() {
           </Button>
         </div>
       </form>
+
+      <Card>
+        <CardHeader>
+          <h2 className="font-display text-base font-bold text-ink">
+            Riwayat Perubahan Pengaturan
+          </h2>
+        </CardHeader>
+        <CardBody>
+          {logsQuery.isLoading ? (
+            <p className="text-xs text-fg-muted">Memuat riwayat perubahan...</p>
+          ) : logs.length === 0 ? (
+            <p className="text-xs text-fg-muted">Belum ada perubahan pengaturan yang tercatat.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line text-fg-muted">
+                    <th className="py-2 pr-3 font-semibold">Waktu</th>
+                    <th className="py-2 pr-3 font-semibold">Pengaturan</th>
+                    <th className="py-2 pr-3 font-semibold">Perubahan Nilai</th>
+                    <th className="py-2 font-semibold">Admin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {logs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="whitespace-nowrap py-2 pr-3 text-fg-muted">
+                        {formatTimestamp(log.created_at)}
+                      </td>
+                      <td className="py-2 pr-3 font-medium text-ink">
+                        {SETTING_DEFAULTS[log.setting_key]?.label ?? log.setting_key}
+                      </td>
+                      <td className="py-2 pr-3 font-mono">
+                        <span className="text-fg-muted">{log.old_value ?? '—'}</span>
+                        {' → '}
+                        <span className="font-semibold text-ink">{log.new_value}</span>
+                      </td>
+                      <td className="py-2 text-ink">{log.actor_name}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardBody>
+      </Card>
     </div>
   )
 }

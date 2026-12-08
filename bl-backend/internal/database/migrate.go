@@ -4,10 +4,11 @@ import (
 	"database/sql"
 	"fmt"
 
+	"sistem-booking/migrations"
+
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/mysql"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
-	"sistem-booking/migrations"
 )
 
 func RunMigrations(sqlDB *sql.DB, direction string, steps int) error {

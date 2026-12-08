@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	"sistem-booking/internal/config"
 	"sistem-booking/internal/constant"
 	"sistem-booking/internal/infra/email"
@@ -16,6 +15,8 @@ import (
 	"sistem-booking/pkg/hash"
 	"sistem-booking/pkg/random"
 	"sistem-booking/pkg/token"
+
+	"github.com/redis/go-redis/v9"
 )
 
 const (

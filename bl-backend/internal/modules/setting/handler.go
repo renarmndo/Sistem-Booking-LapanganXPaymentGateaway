@@ -39,6 +39,7 @@ func RegisterAdminRoutes(mux *http.ServeMux, h *Handler, jwtSecret string) {
 	}
 	mux.Handle("GET /api/v1/admin/settings", adminMW(h.ListSettings))
 	mux.Handle("PUT /api/v1/admin/settings", adminMW(h.UpdateSettings))
+	mux.Handle("GET /api/v1/admin/settings/logs", adminMW(h.ListSettingLogs))
 }
 
 func (h *Handler) ListSettings(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +50,23 @@ func (h *Handler) ListSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, body := response.Success("Daftar pengaturan", items)
+	writeJSON(w, status, body)
+}
+
+func (h *Handler) ListSettingLogs(w http.ResponseWriter, r *http.Request) {
+	limit := 30
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	items, err := h.svc.ListLogs(r.Context(), limit)
+	if err != nil {
+		status, body := response.FromError(err)
+		writeJSON(w, status, body)
+		return
+	}
+	status, body := response.Success("Riwayat perubahan pengaturan", items)
 	writeJSON(w, status, body)
 }
 
@@ -70,6 +88,11 @@ func (h *Handler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var actorID *uint
+	if uid, ok := r.Context().Value(constant.ContextUserID).(uint); ok && uid > 0 {
+		actorID = &uid
+	}
+
 	for _, item := range inputs {
 		key := strings.TrimSpace(item.Key)
 		val := strings.TrimSpace(item.Value)
@@ -83,7 +106,7 @@ func (h *Handler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, status, body)
 			return
 		}
-		if err := h.svc.Set(r.Context(), key, val, strings.TrimSpace(item.Description)); err != nil {
+		if err := h.svc.Set(r.Context(), key, val, strings.TrimSpace(item.Description), actorID); err != nil {
 			status, body := response.FromError(err)
 			writeJSON(w, status, body)
 			return
@@ -122,7 +145,7 @@ func validateSettingValue(key, val string) string {
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
 }

@@ -7,6 +7,7 @@ import type {
   AdminDashboardSummary,
   AdminRefundItem,
   AdminSettingItem,
+  AdminSettingLogItem,
   AdminTransactionDetail,
   AdminTransactionsParams,
   AdminTransactionsResponse,
@@ -164,6 +165,13 @@ export const adminOpsApi = {
 
   async listSettings(): Promise<AdminSettingItem[]> {
     const { data } = await http.get<ApiResponse<AdminSettingItem[]>>('/admin/settings')
+    return data.data
+  },
+
+  async listSettingLogs(limit = 30): Promise<AdminSettingLogItem[]> {
+    const { data } = await http.get<ApiResponse<AdminSettingLogItem[]>>('/admin/settings/logs', {
+      params: { limit },
+    })
     return data.data
   },
 

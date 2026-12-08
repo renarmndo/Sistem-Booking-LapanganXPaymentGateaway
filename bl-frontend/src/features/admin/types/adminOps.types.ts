@@ -279,4 +279,18 @@ export interface AdminSettingItem {
   setting_key: string
   setting_value: string
   description: string
+  updated_by?: number | null
+  updated_at?: string
+}
+
+export interface AdminSettingLogItem {
+  id: number
+  setting_id: number
+  actor_id?: number | null
+  actor_name: string
+  setting_key: string
+  old_value?: string | null
+  new_value: string
+  note?: string
+  created_at: string
 }

@@ -25,6 +25,7 @@ export const adminOpsKeys = {
   transactionDetail: (id: number | null) => ['admin', 'transaction-detail', id] as const,
   refunds: (params?: Record<string, unknown>) => ['admin', 'refunds', params ?? {}] as const,
   settings: ['admin', 'settings'] as const,
+  settingLogs: ['admin', 'setting-logs'] as const,
 }
 
 export function useAdminDashboardSummary(from?: string, to?: string) {
@@ -232,6 +233,13 @@ export function useAdminSettings() {
   })
 }
 
+export function useAdminSettingLogs(limit = 30) {
+  return useQuery({
+    queryKey: adminOpsKeys.settingLogs,
+    queryFn: () => adminOpsApi.listSettingLogs(limit),
+  })
+}
+
 export function useUpdateAdminSettings() {
   const qc = useQueryClient()
   const toast = useToast()
@@ -241,6 +249,7 @@ export function useUpdateAdminSettings() {
     onSuccess: () => {
       toast.success('Pengaturan Noel Futsal disimpan.')
       void qc.invalidateQueries({ queryKey: adminOpsKeys.settings })
+      void qc.invalidateQueries({ queryKey: adminOpsKeys.settingLogs })
     },
     onError: (err) => toast.error(getErrorMessage(err, 'Gagal menyimpan pengaturan.')),
   })

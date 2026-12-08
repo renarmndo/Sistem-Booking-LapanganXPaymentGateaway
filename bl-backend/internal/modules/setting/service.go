@@ -15,7 +15,8 @@ type Service interface {
 	GetString(ctx context.Context, key, fallback string) string
 	GetInt(ctx context.Context, key string, fallback int) int
 	ListAll(ctx context.Context) ([]Setting, error)
-	Set(ctx context.Context, key, value, description string) error
+	Set(ctx context.Context, key, value, description string, actorID *uint) error
+	ListLogs(ctx context.Context, limit int) ([]SettingLogItem, error)
 }
 
 type service struct {
@@ -62,12 +63,16 @@ func (s *service) ListAll(ctx context.Context) ([]Setting, error) {
 	return s.repo.ListAll(ctx)
 }
 
-func (s *service) Set(ctx context.Context, key, value, description string) error {
-	if err := s.repo.Upsert(ctx, key, value, description); err != nil {
+func (s *service) Set(ctx context.Context, key, value, description string, actorID *uint) error {
+	if err := s.repo.Upsert(ctx, key, value, description, actorID); err != nil {
 		return err
 	}
 	if s.cache != nil {
 		_ = s.cache.DeleteByPrefix(ctx, "cache:settings:"+key)
 	}
 	return nil
+}
+
+func (s *service) ListLogs(ctx context.Context, limit int) ([]SettingLogItem, error) {
+	return s.repo.ListLogs(ctx, limit)
 }
