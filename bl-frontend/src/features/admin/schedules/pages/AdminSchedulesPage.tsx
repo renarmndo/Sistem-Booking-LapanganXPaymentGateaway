@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { CalendarPlus, Lock, RefreshCw, Trash2 } from 'lucide-react'
+import { CalendarPlus, Lock, Monitor, RefreshCw, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { PATHS } from '@/app/router/paths'
 import { PageHeader } from '@/components/layout'
@@ -102,6 +102,14 @@ export function AdminSchedulesPage() {
         ]}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => window.open(PATHS.DISPLAY, '_blank', 'noopener,noreferrer')}
+            >
+              <Monitor className="h-4 w-4" aria-hidden="true" />
+              Layar TV
+            </Button>
             <Button
               variant="secondary"
               size="sm"

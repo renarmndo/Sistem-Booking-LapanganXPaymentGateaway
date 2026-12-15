@@ -5,6 +5,7 @@ export const PATHS = {
   LOGIN: '/masuk',
   REGISTER: '/daftar',
   HELP: '/bantuan',
+  DISPLAY: '/display',
   PLAYGROUND: '/_playground',
   FORBIDDEN: '/403',
   SERVER_ERROR: '/500',

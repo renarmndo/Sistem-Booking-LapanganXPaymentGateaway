@@ -51,6 +51,8 @@ type BookingConflictChecker interface {
 type Service interface {
 	GetAvailability(ctx context.Context, fieldID uint, dateStr string) ([]SlotItem, error)
 	GetAvailabilitySummary(ctx context.Context, fieldID uint, fromStr, toStr string) ([]DateAvailabilitySummary, error)
+	SetDisplayDeps(fieldLister DisplayFieldLister, labelProvider DisplaySlotLabelProvider)
+	GetDisplayBoard(ctx context.Context, days int) (*DisplayBoardResponse, error)
 	SetBlockDeps(repo BlockRepository, conflicts BookingConflictChecker)
 	ListBlocks(ctx context.Context, filter ScheduleBlockFilter) (*PaginatedScheduleBlocksResponse, error)
 	CreateBlock(ctx context.Context, adminID uint, req CreateScheduleBlockRequest) (*ScheduleBlockResponse, []ConflictingBooking, error)
@@ -60,13 +62,15 @@ type Service interface {
 }
 
 type service struct {
-	fields    FieldProvider
-	settings  SettingReader
-	occupancy OccupancyProvider
-	blocks    BlockRepository
-	conflicts BookingConflictChecker
-	cache     cache.Cache
-	now       func() time.Time
+	fields        FieldProvider
+	settings      SettingReader
+	occupancy     OccupancyProvider
+	blocks        BlockRepository
+	conflicts     BookingConflictChecker
+	displayFields DisplayFieldLister
+	displayLabels DisplaySlotLabelProvider
+	cache         cache.Cache
+	now           func() time.Time
 }
 
 func NewService(fields FieldProvider, settings SettingReader, occupancy OccupancyProvider) Service {

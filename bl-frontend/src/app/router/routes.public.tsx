@@ -10,6 +10,7 @@ const HomePage = lazy(() => import('@/app/pages/HomePage'))
 const FieldDetailPage = lazy(() => import('@/app/pages/FieldDetailPage'))
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'))
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'))
+const ScheduleDisplayPage = lazy(() => import('@/features/display/pages/ScheduleDisplayPage'))
 const PlaygroundPage = lazy(() =>
   import('@/app/PlaygroundPage').then((m) => ({ default: m.PlaygroundPage })),
 )
@@ -61,6 +62,10 @@ export const publicRoutes: RouteObject[] = [
         },
       ]
     : []),
+  {
+    path: PATHS.DISPLAY,
+    element: withSuspense(<ScheduleDisplayPage />),
+  },
   { path: PATHS.FORBIDDEN, element: <ForbiddenPage /> },
   { path: PATHS.SERVER_ERROR, element: <ServerErrorPage /> },
   { path: '*', element: <NotFoundPage /> },

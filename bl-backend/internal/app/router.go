@@ -22,6 +22,7 @@ import (
 	"sistem-booking/internal/modules/schedule"
 	"sistem-booking/internal/modules/setting"
 	"sistem-booking/internal/worker"
+	"sistem-booking/pkg/pagination"
 	"sistem-booking/pkg/timeutil"
 	"sistem-booking/pkg/validator"
 
@@ -89,6 +90,10 @@ func newRouter(db *gorm.DB, redisClient *redis.Client, cfg config.Config, logger
 		redisCache,
 	)
 	scheduleSvc.SetBlockDeps(schedule.NewBlockRepository(db), &bookingConflictAdapter{bookings: bookingSvc})
+	scheduleSvc.SetDisplayDeps(
+		&displayFieldAdapter{fields: fieldSvc},
+		&displayBookingLabelAdapter{db: db},
+	)
 	bookingSvc.SetBlockChecker(scheduleSvc)
 	scheduleHandler := schedule.NewHandler(scheduleSvc, val)
 	schedule.RegisterPublicRoutes(mux, scheduleHandler)
@@ -310,6 +315,58 @@ func (a *scheduleFieldAdapter) GetScheduleInfo(ctx context.Context, fieldID uint
 
 func (a *scheduleFieldAdapter) ResolvePrice(ctx context.Context, fieldID uint, date time.Time, startTime time.Time) (int64, error) {
 	return a.fields.ResolvePrice(ctx, fieldID, date, startTime)
+}
+
+type displayFieldAdapter struct {
+	fields field.Service
+}
+
+func (a *displayFieldAdapter) ListActiveDisplayFields(ctx context.Context) ([]schedule.DisplayField, error) {
+	res, err := a.fields.ListPublic(ctx, field.ListFieldsFilter{
+		Pagination: pagination.Query{Page: 1, Limit: 20},
+	})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]schedule.DisplayField, 0, len(res.Items))
+	for _, f := range res.Items {
+		items = append(items, schedule.DisplayField{
+			ID:          f.ID,
+			Name:        f.Name,
+			SurfaceType: f.SurfaceType,
+		})
+	}
+	return items, nil
+}
+
+type displayBookingLabelAdapter struct {
+	db *gorm.DB
+}
+
+func (a *displayBookingLabelAdapter) GetPublicSlotLabels(ctx context.Context, fieldID uint, date time.Time) (map[string]string, error) {
+	type row struct {
+		StartTime string
+		Label     string
+	}
+	var rows []row
+	dateStr := date.In(timeutil.WIB).Format(timeutil.DateLayout)
+	err := a.db.WithContext(ctx).
+		Table("booking_slots bs").
+		Joins("JOIN bookings b ON b.id = bs.booking_id").
+		Joins("LEFT JOIN users u ON u.id = b.user_id").
+		Select("LEFT(bs.start_time, 5) AS start_time, COALESCE(NULLIF(TRIM(b.guest_name), ''), NULLIF(TRIM(u.name), ''), '') AS label").
+		Where("bs.field_id = ? AND bs.slot_date = ? AND bs.active_key = 1 AND b.status IN ('CONFIRMED', 'PENDING_PAYMENT')", fieldID, dateStr).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		if r.Label != "" {
+			out[r.StartTime] = r.Label
+		}
+	}
+	return out, nil
 }
 
 func healthHandler(db *gorm.DB, redisClient *redis.Client) http.HandlerFunc {

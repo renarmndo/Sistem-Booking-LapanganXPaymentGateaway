@@ -10,6 +10,7 @@ import (
 func RegisterPublicRoutes(mux *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/v1/fields/{id}/availability", h.GetAvailability)
 	mux.HandleFunc("GET /api/v1/fields/{id}/availability-summary", h.GetAvailabilitySummary)
+	mux.HandleFunc("GET /api/v1/public/schedule-board", h.GetDisplayBoard)
 }
 
 func RegisterAdminRoutes(mux *http.ServeMux, h *Handler, jwtSecret string) {
