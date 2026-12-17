@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import type { DrawerProps } from './Drawer.types'
@@ -23,8 +23,13 @@ export function Drawer({
   className,
 }: DrawerProps) {
   const titleId = useId()
+  const onCloseRef = useRef(onClose)
   const [rendered, setRendered] = useState(open)
   const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   if (open && !rendered) {
     setRendered(true)
@@ -61,14 +66,14 @@ export function Drawer({
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onCloseRef.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = prevOverflow
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!rendered) return null
 
