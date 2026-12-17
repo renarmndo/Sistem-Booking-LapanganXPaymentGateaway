@@ -4,11 +4,13 @@ import { DisplayFooter } from '../components/DisplayFooter'
 import { DisplayGrid } from '../components/DisplayGrid'
 import { DisplayHeader } from '../components/DisplayHeader'
 import { useDisplayBoard } from '../hooks/useDisplayBoard'
+import type { DisplayDay } from '../types/display.types'
 
 const TODAY_SLIDE_MS = 22_000
 const UPCOMING_SLIDE_MS = 9_000
 const PROGRESS_TICK_MS = 100
 const CONTROLS_HIDE_MS = 3_500
+const EMPTY_DAYS: DisplayDay[] = []
 
 function getCurrentHourWIB(date: Date): string {
   const hour = new Intl.DateTimeFormat('en-GB', {
@@ -22,7 +24,7 @@ function getCurrentHourWIB(date: Date): string {
 export function ScheduleDisplayPage() {
   const boardQuery = useDisplayBoard(4)
   const board = boardQuery.data
-  const days = board?.days ?? []
+  const days = board?.days ?? EMPTY_DAYS
 
   // Keep local digital clock synced to server_time offset without extra re-renders
   const clockOffsetMsRef = useRef(0)
@@ -35,10 +37,14 @@ export function ScheduleDisplayPage() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [controlsVisible, setControlsVisible] = useState(true)
 
-  // Weighted auto-slide state
-  const [slideIndex, setSlideIndex] = useState(0)
-  const [elapsedMs, setElapsedMs] = useState(0)
+  // Weighted auto-slide state (single pure state to guarantee sequential slides under React StrictMode)
+  const [carousel, setCarousel] = useState({ index: 0, elapsedMs: 0 })
+  const daysRef = useRef(days)
   const hideTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    daysRef.current = days
+  }, [days])
 
   // Sync server clock offset whenever new server_time arrives
   useEffect(() => {
@@ -57,33 +63,36 @@ export function ScheduleDisplayPage() {
     return () => window.clearInterval(id)
   }, [])
 
-  const safeSlideIndex = days.length > 0 ? slideIndex % days.length : 0
+  const safeSlideIndex = days.length > 0 ? carousel.index % days.length : 0
   const activeDay = days[safeSlideIndex]
   const currentDurationMs =
     (activeDay?.day_offset ?? 0) === 0 ? TODAY_SLIDE_MS : UPCOMING_SLIDE_MS
 
-  // Weighted carousel timer
+  // Weighted carousel timer (pure state transition; never skips slides in StrictMode)
   useEffect(() => {
     if (isPaused || days.length <= 1) return
     const id = window.setInterval(() => {
-      setElapsedMs((prev) => {
-        const next = prev + PROGRESS_TICK_MS
-        if (next >= currentDurationMs) {
-          setSlideIndex((idx) => (idx + 1) % days.length)
-          return 0
+      const currentDays = daysRef.current
+      if (currentDays.length <= 1) return
+      setCarousel((prev) => {
+        const idx = prev.index % currentDays.length
+        const duration =
+          (currentDays[idx]?.day_offset ?? 0) === 0 ? TODAY_SLIDE_MS : UPCOMING_SLIDE_MS
+        const nextElapsed = prev.elapsedMs + PROGRESS_TICK_MS
+        if (nextElapsed >= duration) {
+          return { index: (idx + 1) % currentDays.length, elapsedMs: 0 }
         }
-        return next
+        return { index: idx, elapsedMs: nextElapsed }
       })
     }, PROGRESS_TICK_MS)
     return () => window.clearInterval(id)
-  }, [isPaused, days.length, currentDurationMs])
+  }, [isPaused, days.length])
 
   const goToSlide = useCallback(
     (index: number) => {
       if (days.length === 0) return
       const wrapped = ((index % days.length) + days.length) % days.length
-      setSlideIndex(wrapped)
-      setElapsedMs(0)
+      setCarousel({ index: wrapped, elapsedMs: 0 })
     },
     [days.length],
   )
@@ -175,7 +184,7 @@ export function ScheduleDisplayPage() {
   }, [goToSlide, safeSlideIndex, toggleFullscreen, revealControls])
 
   const currentHourWIB = getCurrentHourWIB(now)
-  const slideProgress = currentDurationMs > 0 ? elapsedMs / currentDurationMs : 0
+  const slideProgress = currentDurationMs > 0 ? carousel.elapsedMs / currentDurationMs : 0
 
   return (
     <div
